@@ -11,12 +11,51 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Theos
-        uses: theos/theos-action@v1
+      - name: Install ldid and dpkg
+        run: brew install ldid dpkg
 
-      - name: Build Rootless Package
+      - name: Build Rootless .deb
         run: |
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          mkdir -p stubs packages pkg/DEBIAN pkg/var/jb/Library/MobileSubstrate/DynamicLibraries
+
+          cat << 'EOF' > stubs/substrate.h
+          #pragma once
+          typedef const void *MSImageRef;
+          #ifdef __cplusplus
+          extern "C" {
+          #endif
+          MSImageRef MSGetImageByName(const char *file);
+          void *MSFindSymbol(MSImageRef image, const char *name);
+          void MSHookFunction(void *symbol, void *replace, void **result);
+          #ifdef __cplusplus
+          }
+          #endif
+          EOF
+
+          cat << 'EOF' > stubs/libellekit.tbd
+          --- !tapi-tbd
+          tbd-version:     4
+          targets:         [ arm64-ios, arm64e-ios ]
+          install-name:    '/var/jb/usr/lib/libellekit.dylib'
+          exports:
+            - targets:         [ arm64-ios, arm64e-ios ]
+              symbols:         [ _MSGetImageByName, _MSFindSymbol, _MSHookFunction ]
+          ...
+          EOF
+
+          xcrun -sdk iphoneos clang++ \
+            -x objective-c++ -std=c++17 -O2 -fno-exceptions -fobjc-arc \
+            -arch arm64 -arch arm64e \
+            -miphoneos-version-min=15.0 \
+            -dynamiclib -I./stubs \
+            Tweak.xm ./stubs/libellekit.tbd \
+            -o pkg/var/jb/Library/MobileSubstrate/DynamicLibraries/SafariStaticBlockFix.dylib
+
+          ldid -S pkg/var/jb/Library/MobileSubstrate/DynamicLibraries/SafariStaticBlockFix.dylib
+          cp SafariStaticBlockFix.plist pkg/var/jb/Library/MobileSubstrate/DynamicLibraries/
+          cp control pkg/DEBIAN/control
+          chmod 0755 pkg/DEBIAN
+          dpkg-deb -Zgzip --root-owner-group -b pkg packages/SafariStaticBlockFix.deb
 
       - name: Upload .deb Artifact
         uses: actions/upload-artifact@v4
