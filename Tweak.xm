@@ -225,28 +225,14 @@ static SretWTFString hook_decodeAndFlush(void *self, const char *data, size_t le
 
 __attribute__((constructor))
 static void init_safari_static_block_fix(void) {
-    // 1. Hook WebCore::CachedScriptSourceProvider::source() const (private symbol via MSFindSymbol)
     MSImageRef wcImg = MSGetImageByName("/System/Library/PrivateFrameworks/WebCore.framework/WebCore");
     if (wcImg) {
-        void *srcFn = MSFindSymbol(wcImg, "__ZNK7WebCore26CachedScriptSourceProvider6sourceEv");
-        if (!srcFn) srcFn = MSFindSymbol(wcImg, "_ZNK7WebCore26CachedScriptSourceProvider6sourceEv");
-        if (srcFn) {
-            MSHookFunction(srcFn,
+        void *scriptFn = MSFindSymbol(wcImg, "__ZN7WebCore12CachedScript6scriptEv");
+        if (!scriptFn) scriptFn = MSFindSymbol(wcImg, "_ZN7WebCore12CachedScript6scriptEv");
+        if (scriptFn) {
+            MSHookFunction(scriptFn,
                            reinterpret_cast<void *>(hook_cachedScriptSource),
                            reinterpret_cast<void **>(&orig_cachedScriptSource));
         }
-    }
-
-    // 2. Also hook WebCore::TextResourceDecoder::decodeAndFlush(const char*, size_t)
-    const char *decSym = "_ZN7WebCore19TextResourceDecoder14decodeAndFlushEPKcm";
-    void *decFn = dlsym(RTLD_DEFAULT, decSym);
-    if (!decFn) {
-        void *wc = dlopen("/System/Library/PrivateFrameworks/WebCore.framework/WebCore", RTLD_LAZY | RTLD_NOLOAD);
-        if (wc) decFn = dlsym(wc, decSym);
-    }
-    if (decFn) {
-        MSHookFunction(decFn,
-                       reinterpret_cast<void *>(hook_decodeAndFlush),
-                       reinterpret_cast<void **>(&orig_decodeAndFlush));
     }
 }
