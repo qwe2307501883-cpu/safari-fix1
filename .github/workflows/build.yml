@@ -48,7 +48,7 @@ jobs:
             -arch arm64 -arch arm64e \
             -miphoneos-version-min=15.0 \
             -dynamiclib -I./stubs \
-            Tweak.xm ./stubs/libellekit.tbd \
+            Tweak.xm -x none ./stubs/libellekit.tbd \
             -o pkg/var/jb/Library/MobileSubstrate/DynamicLibraries/SafariStaticBlockFix.dylib
 
           ldid -S pkg/var/jb/Library/MobileSubstrate/DynamicLibraries/SafariStaticBlockFix.dylib
