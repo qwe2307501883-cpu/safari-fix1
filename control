@@ -1,0 +1,9 @@
+Package: com.local.safaristaticblockfix
+Name: SafariStaticBlockFix
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Fixes ES2022 keepNames static initialization blocks on iOS 16.3 WebKit (e.g. tensorhub.art).
+Maintainer: Local
+Author: Local
+Section: Tweaks
+Depends: ellekit | mobilesubstrate
